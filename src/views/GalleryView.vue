@@ -90,16 +90,19 @@
         </div>
       </div>
       
-      <!-- 分页 -->
-      <div v-if="!loading && !error && totalPages > 1" class="pagination">
-        <n-pagination
-          v-model:page="currentPage"
-          :page-count="totalPages"
-          :page-sizes="[pageSize]"
-          show-size-picker
-          @update:page="handlePageChange"
-        />
-      </div>
+             <!-- 分页 -->
+       <div v-if="!loading && !error && totalPages > 0" class="pagination">
+         <n-pagination 
+           v-model:page="currentPage" 
+           :page-count="totalPages" 
+           show-quick-jumper
+           @update:page="handlePageChange"
+         >
+           <template #goto>
+             跳转到
+           </template>
+         </n-pagination>
+       </div>
     </div>
 
     <!-- 图片详情弹窗 -->
@@ -140,21 +143,21 @@ const totalElements = ref(0)
 const showImageDetail = ref(false)
 const selectedImage = ref(null)
 
-// 每页显示数量 - 根据5列布局和图片大小考虑，建议设置为20-25张
-const pageSize = 20
+// 每页显示数量 - 固定为25张
+const pageSize = 25
 
 // 搜索表单
 const searchForm = reactive({
   keyword: '',
-  sortBy: 'createdAt',
+  sortBy: 'createdAt_desc',
   tags: []
 })
 
 // 排序选项
 const sortOptions = [
-  { label: '上传时间', value: 'createdAt' },
-  { label: '上传时间倒序', value: 'createdAtDesc' },
-  { label: '点赞数', value: 'likeCount' }
+  { label: '上传时间升序', value: 'createdAt_asc' },
+  { label: '上传时间降序', value: 'createdAt_desc' },
+  { label: '点赞数降序', value: 'likeCount_desc' }
 ]
 
 // 标签选项（示例标签）
@@ -172,52 +175,140 @@ const fetchImages = async (page = 0) => {
     loading.value = true
     error.value = false
     
-    // 构建查询参数
-    const params = {
-      page: page,
-      size: pageSize
-    }
+    // 判断是否需要使用搜索API
+    const hasSearchCriteria = searchForm.keyword || searchForm.tags.length > 0
     
-    // 添加搜索条件（目前搜索功能未实现，只传递基础参数）
-    if (searchForm.keyword) {
-      params.keyword = searchForm.keyword
-    }
-    if (searchForm.sortBy) {
-      params.sortBy = searchForm.sortBy
-    }
-    if (searchForm.tags.length > 0) {
-      params.tags = searchForm.tags.join(',')
-    }
-    
-    const response = await request.get('/images/page', { params })
-    const result = response.data
-    
-    if (result.code === 0) {
-      images.value = result.data.content
-      totalPages.value = result.data.page.totalPages
-      totalElements.value = result.data.page.totalElements
-      currentPage.value = result.data.page.number + 1
+    if (hasSearchCriteria) {
+      // 使用搜索API
+      await fetchImagesBySearch(page)
     } else {
-      error.value = true
-      message.error(result.message || '获取图片失败')
+      // 使用默认加载API
+      await fetchImagesByDefault(page)
     }
   } catch (err) {
     console.error('获取图片失败:', err)
+    console.error('错误详情:', {
+      message: err.message,
+      response: err.response,
+      status: err.response?.status,
+      data: err.response?.data
+    })
     error.value = true
     
     if (err.response) {
       if (err.response.status === 401) {
         message.error('权限不足，请重新登录')
+      } else if (err.response.status === 404) {
+        message.error('API接口不存在，请检查路径配置')
+      } else if (err.response.status === 500) {
+        message.error('服务器内部错误，请稍后重试')
       } else if (err.response.data && err.response.data.code !== undefined) {
         message.error(err.response.data.message || '获取图片失败')
       } else {
-        message.error('网络错误，请稍后重试')
+        message.error(`网络错误 (${err.response.status})，请稍后重试`)
       }
+    } else if (err.code === 'ECONNABORTED') {
+      message.error('请求超时，请检查网络连接')
     } else {
       message.error('网络错误，请稍后重试')
     }
   } finally {
     loading.value = false
+  }
+}
+
+// 默认加载图片（无搜索条件时使用）
+const fetchImagesByDefault = async (page = 0) => {
+  const params = {
+    page: page,
+    size: pageSize,
+    sortBy: searchForm.sortBy
+  }
+  
+  const response = await request.get('/images/defaultload', { params })
+  const result = response.data
+  
+  console.log('默认加载API响应:', result)
+  
+  if (result.code === 0) {
+    if (result.data && result.data.content) {
+      // 使用分页结构
+      images.value = result.data.content
+      console.log('默认加载成功，图片数量:', result.data.content.length)
+      
+      if (result.data.page) {
+        totalPages.value = result.data.page.totalPages || 1
+        totalElements.value = result.data.page.totalElements || 0
+        currentPage.value = (result.data.page.number || 0) + 1
+      } else {
+        totalPages.value = 1
+        totalElements.value = result.data.content.length
+        currentPage.value = 1
+      }
+    } else if (result.data && Array.isArray(result.data)) {
+      // 兼容旧版本：后端直接返回图片数组
+      images.value = result.data
+      console.log('默认加载成功（旧格式），图片数量:', result.data.length)
+      
+      // 设置分页信息
+      totalPages.value = 1
+      totalElements.value = result.data.length
+      currentPage.value = 1
+    } else {
+      images.value = []
+      totalPages.value = 1
+      totalElements.value = 0
+      currentPage.value = 1
+      console.warn('默认加载未找到图片数据')
+    }
+  } else {
+    error.value = true
+    message.error(result.message || '默认加载失败')
+  }
+}
+
+// 搜索图片（有搜索条件时使用）
+const fetchImagesBySearch = async (page = 0) => {
+  const searchRequest = {
+    keywords: searchForm.keyword || '',
+    tags: searchForm.tags,
+    sortBy: searchForm.sortBy,
+    page: page,
+    size: pageSize
+  }
+  
+  console.log('搜索请求参数:', searchRequest)
+  
+  const response = await request.post('/images/search', searchRequest)
+  const result = response.data
+  
+  console.log('搜索API响应:', result)
+  
+  if (result.code === 0) {
+    if (result.data && result.data.content) {
+      // 使用分页结构
+      images.value = result.data.content
+      console.log('搜索成功，图片数量:', result.data.content.length)
+      
+      if (result.data.page) {
+        totalPages.value = result.data.page.totalPages || 1
+        totalElements.value = result.data.page.totalElements || 0
+        currentPage.value = (result.data.page.number || 0) + 1
+      } else {
+        totalPages.value = 1
+        totalElements.value = result.data.content.length
+        currentPage.value = 1
+      }
+    } else {
+      images.value = []
+      totalPages.value = 1
+      totalElements.value = 0
+      currentPage.value = 1
+      console.warn('搜索未找到图片数据')
+    }
+  } else {
+    error.value = true
+    message.error(result.message || '搜索失败')
   }
 }
 
@@ -231,7 +322,7 @@ const handleSearch = () => {
 const handleReset = () => {
   Object.assign(searchForm, {
     keyword: '',
-    sortBy: 'createdAt',
+    sortBy: 'createdAt_desc',
     tags: []
   })
   currentPage.value = 1

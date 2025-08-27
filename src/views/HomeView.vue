@@ -5,7 +5,7 @@
 
     <div class="content-wrapper">
       <h1 class="page-title">欢迎来到 AniShare</h1>
-      <p class="page-description">一个有点意思的网站</p>
+      <p class="page-description">一个开发练习的网站</p>
       <div class="feature-cards">
         <div class="feature-card">
           <div class="card-content">
