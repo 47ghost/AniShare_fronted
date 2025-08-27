@@ -1,54 +1,85 @@
 <template>
   <div class="gallery">
-    <!-- 搜索栏 -->
-    <div class="search-bar">
-      <n-card title="搜索" class="search-card">
-        <n-space vertical>
-          <!-- 关键字搜索 -->
-          <div class="search-row">
-            <span class="search-label">关键字：</span>
-            <n-input 
-              v-model:value="searchForm.keyword" 
-              placeholder="请输入搜索关键字"
-              class="search-input"
-            />
-          </div>
-          
-          <!-- 排序选择 -->
-          <div class="search-row">
-            <span class="search-label">排序：</span>
-            <n-select 
-              v-model:value="searchForm.sortBy" 
-              :options="sortOptions"
-              placeholder="请选择排序方式"
-              class="search-select"
-            />
-          </div>
-          
-          <!-- 标签选择 -->
-          <div class="search-row">
-            <span class="search-label">标签：</span>
-            <n-select 
-              v-model:value="searchForm.tags" 
-              :options="tagOptions"
-              placeholder="请选择标签"
-              multiple
-              class="search-select"
-            />
-          </div>
-          
-          <!-- 搜索按钮 -->
-          <div class="search-row">
-            <n-button type="primary" @click="handleSearch" :loading="searching">
-              搜索
-            </n-button>
-            <n-button @click="handleReset">
-              重置
-            </n-button>
-          </div>
-        </n-space>
-      </n-card>
-    </div>
+         <!-- 搜索栏 -->
+     <div class="search-bar">
+       <n-card title="搜索" class="search-card">
+         <n-space vertical size="small">
+           <n-space :size="30" align="center" wrap-item>
+             <!-- 关键字搜索 -->
+             <div class="search-section">
+               <n-space :size="10" align="center">
+                 <span class="search-label">关键字</span>
+                 <n-input 
+                   v-model:value="searchForm.keyword" 
+                   placeholder="请输入搜索关键字"
+                   class="search-input"
+                 />
+               </n-space>
+             </div>
+             
+             <!-- 排序选择 -->
+             <div class="search-section">
+               <n-space :size="10" align="center">
+                 <span class="search-label">排序</span>
+                 <n-select 
+                   v-model:value="searchForm.sortBy" 
+                   :options="sortOptions"
+                   placeholder="请选择排序方式"
+                   class="search-select"
+                 />
+               </n-space>
+             </div>
+             
+             <!-- 标签输入 -->
+             <div class="search-section">
+               <n-space :size="10" align="center">
+                 <span class="search-label">标签</span>
+                 <div class="tag-input-container">
+                   <n-input 
+                     v-model:value="newTag"
+                     placeholder="输入标签后按回车添加"
+                     class="tag-input"
+                     @keyup.enter="addTag"
+                     maxlength="30"
+                   />
+                   <n-button size="small" @click="addTag" :disabled="!newTag.trim()">
+                     添加
+                   </n-button>
+                 </div>
+               </n-space>
+             </div>
+           
+             <!-- 搜索按钮 -->
+             <div class="search-section">
+               <n-space :size="6">
+                 <n-button type="primary" @click="handleSearch" :loading="searching">
+                   搜索
+                 </n-button>
+                 <n-button @click="handleReset">
+                   重置
+                 </n-button>
+               </n-space>
+             </div>
+           </n-space>
+         </n-space>
+         
+         <!-- 已添加的标签展示 -->
+         <div v-if="searchForm.tags.length > 0" class="tags-display">
+           <span class="tags-label">已添加标签：</span>
+           <div class="tags-list">
+             <n-tag 
+               v-for="(tag, index) in searchForm.tags" 
+               :key="index"
+               closable
+               @close="removeTag(index)"
+               class="tag-item"
+             >
+               {{ tag }}
+             </n-tag>
+           </div>
+         </div>
+       </n-card>
+     </div>
 
     <!-- 图片展示区域 -->
     <div class="gallery-content">
@@ -126,7 +157,7 @@
 
 <script setup>
 import { ref, onMounted, reactive } from 'vue'
-import { NCard, NInput, NSelect, NButton, NSpace, NSpin, NAlert, NModal, NPagination } from 'naive-ui'
+import { NCard, NInput, NSelect, NButton, NSpace, NSpin, NAlert, NModal, NPagination, NTag } from 'naive-ui'
 import request from '@/utils/request'
 import { createDiscreteApi } from 'naive-ui'
 
@@ -146,6 +177,9 @@ const selectedImage = ref(null)
 // 每页显示数量 - 固定为25张
 const pageSize = 25
 
+// 新标签输入
+const newTag = ref('')
+
 // 搜索表单
 const searchForm = reactive({
   keyword: '',
@@ -155,19 +189,12 @@ const searchForm = reactive({
 
 // 排序选项
 const sortOptions = [
-  { label: '上传时间升序', value: 'createdAt_asc' },
-  { label: '上传时间降序', value: 'createdAt_desc' },
-  { label: '点赞数降序', value: 'likeCount_desc' }
+  { label: '最新上传', value: 'createdAt_desc' },
+  { label: '最早上传', value: 'createdAt_asc' },
+  { label: '最多点赞', value: 'likeCount_desc' }
 ]
 
-// 标签选项（示例标签）
-const tagOptions = [
-  { label: '风景', value: 'landscape' },
-  { label: '人物', value: 'portrait' },
-  { label: '动物', value: 'animal' },
-  { label: '建筑', value: 'architecture' },
-  { label: '抽象', value: 'abstract' }
-]
+// 标签选项已移除，改为用户自定义输入
 
 // 获取图片列表
 const fetchImages = async (page = 0) => {
@@ -318,6 +345,26 @@ const handleSearch = () => {
   fetchImages(0)
 }
 
+// 添加标签
+const addTag = () => {
+  const tag = newTag.value.trim()
+  if (tag && searchForm.tags.length < 15) {
+    if (!searchForm.tags.includes(tag)) {
+      searchForm.tags.push(tag)
+      newTag.value = ''
+    } else {
+      message.warning('标签已存在')
+    }
+  } else if (searchForm.tags.length >= 15) {
+    message.warning('标签数量已达上限（15个）')
+  }
+}
+
+// 移除标签
+const removeTag = (index) => {
+  searchForm.tags.splice(index, 1)
+}
+
 // 重置搜索
 const handleReset = () => {
   Object.assign(searchForm, {
@@ -325,6 +372,7 @@ const handleReset = () => {
     sortBy: 'createdAt_desc',
     tags: []
   })
+  newTag.value = ''
   currentPage.value = 1
   fetchImages(0)
 }
@@ -367,26 +415,59 @@ onMounted(() => {
   background: white;
 }
 
-.search-row {
+.search-section {
   display: flex;
   align-items: center;
-  gap: 12px;
 }
 
 .search-label {
-  min-width: 80px;
   font-weight: 500;
   color: #333;
+  white-space: nowrap;
+  font-size: 16px;
+  min-width: 50px;
 }
 
 .search-input {
-  flex: 1;
-  max-width: 300px;
+  width: 270px;
 }
 
 .search-select {
-  flex: 1;
-  max-width: 300px;
+  width: 180px;
+}
+
+.tag-input-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-input {
+  width: 225px;
+}
+
+.tags-display {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.tags-label {
+  font-weight: 500;
+  color: #333;
+  margin-right: 12px;
+  font-size: 16px;
+}
+
+.tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tag-item {
+  margin: 0;
 }
 
 .gallery-content {
