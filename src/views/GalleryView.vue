@@ -106,10 +106,11 @@
         >
           <div class="image-container">
             <img 
-              :src="image.url" 
+              :src="getImageSrc(image)" 
               :alt="`图片 ${image.id}`"
               class="image"
               @load="onImageLoad"
+              @error="handleImageError($event, image)"
             />
             <div class="image-overlay">
               <div class="image-info">
@@ -141,9 +142,10 @@
       <div class="image-detail">
         <div class="image-detail-left">
           <img 
-            :src="selectedImage?.url" 
+            :src="getImageSrc(selectedImage)" 
             :alt="`图片 ${selectedImage?.id}`"
             class="detail-image"
+            @error="handleDetailImageError($event, selectedImage)"
           />
         </div>
         <div class="image-detail-right">
@@ -156,7 +158,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, reactive } from 'vue'
+import { ref, onMounted, reactive, onUnmounted } from 'vue'
 import { NCard, NInput, NSelect, NButton, NSpace, NSpin, NAlert, NModal, NPagination, NTag } from 'naive-ui'
 import request from '@/utils/request'
 import { createDiscreteApi } from 'naive-ui'
@@ -173,6 +175,10 @@ const totalPages = ref(0)
 const totalElements = ref(0)
 const showImageDetail = ref(false)
 const selectedImage = ref(null)
+
+// 图片代理状态跟踪
+const imageProxyAttempts = ref(new Map()) // 跟踪每张图片是否已经尝试过代理
+const imageProxyUrls = ref(new Map())     // 存储每张图片的代理URL
 
 // 每页显示数量 - 固定为25张
 const pageSize = 25
@@ -398,9 +404,113 @@ const onImageLoad = () => {
   // 可以在这里添加图片加载完成的逻辑
 }
 
+// 获取图片显示的src
+const getImageSrc = (image) => {
+  if (!image) return ''
+  
+  // 如果已经有代理URL，使用代理URL
+  if (imageProxyUrls.value.has(image.id)) {
+    return imageProxyUrls.value.get(image.id)
+  }
+  
+  // 否则使用原始URL
+  return image.url
+}
+
+// 图片加载错误处理 - 只有在原始图片加载失败且未尝试代理时才使用代理
+const handleImageError = async (event, image) => {
+  if (!image || !image.url) return
+  
+  const imageId = image.id
+  
+  // 检查是否已经尝试过代理
+  if (imageProxyAttempts.value.has(imageId)) {
+    // 已经尝试过代理了，不做任何处理，保持图片原始状态
+    console.log(`图片 ${imageId} 代理加载也失败了，保持原始状态`)
+    return
+  }
+  
+  // 标记为已尝试代理
+  imageProxyAttempts.value.set(imageId, true)
+  
+  console.log(`图片 ${imageId} 原始URL加载失败，尝试使用代理`)
+  
+  try {
+    // 通过request.js发送代理请求（携带认证头）
+    const response = await request.get('/images/proxy', {
+      params: { url: image.url },
+      responseType: 'blob' // 重要：指定响应类型为blob
+    })
+    
+    // 创建blob URL
+    const blobUrl = URL.createObjectURL(response.data)
+    imageProxyUrls.value.set(imageId, blobUrl)
+    
+    console.log(`图片 ${imageId} 代理请求成功，生成blob URL`)
+    
+    // 更新图片src
+    event.target.src = blobUrl
+    
+  } catch (error) {
+    console.warn(`图片 ${imageId} 代理请求失败:`, error)
+    // 代理失败时不做任何处理，保持原始状态
+  }
+}
+
+// 详情图片加载错误处理
+const handleDetailImageError = async (event, image) => {
+  if (!image || !image.url) return
+  
+  const imageId = image.id
+  
+  // 检查是否已经尝试过代理
+  if (imageProxyAttempts.value.has(imageId)) {
+    // 已经尝试过代理了，不做任何处理，保持图片原始状态
+    console.log(`详情图片 ${imageId} 代理加载也失败了，保持原始状态`)
+    return
+  }
+  
+  // 标记为已尝试代理
+  imageProxyAttempts.value.set(imageId, true)
+  
+  console.log(`详情图片 ${imageId} 原始URL加载失败，尝试使用代理`)
+  
+  try {
+    // 通过request.js发送代理请求（携带认证头）
+    const response = await request.get('/images/proxy', {
+      params: { url: image.url },
+      responseType: 'blob' // 重要：指定响应类型为blob
+    })
+    
+    // 创建blob URL
+    const blobUrl = URL.createObjectURL(response.data)
+    imageProxyUrls.value.set(imageId, blobUrl)
+    
+    console.log(`详情图片 ${imageId} 代理请求成功，生成blob URL`)
+    
+    // 更新图片src
+    event.target.src = blobUrl
+    
+  } catch (error) {
+    console.warn(`详情图片 ${imageId} 代理请求失败:`, error)
+    // 代理失败时不做任何处理，保持原始状态
+  }
+}
+
 // 组件挂载时获取数据
 onMounted(() => {
   fetchImages(0)
+})
+
+// 组件卸载时清理blob URL
+onUnmounted(() => {
+  // 清理所有blob URL，避免内存泄漏
+  imageProxyUrls.value.forEach((blobUrl, imageId) => {
+    if (blobUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(blobUrl)
+    }
+  })
+  imageProxyUrls.value.clear()
 })
 </script>
 
