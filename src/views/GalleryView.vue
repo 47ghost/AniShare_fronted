@@ -342,6 +342,10 @@ const fetchImagesBySearch = async (page = 0) => {
 // 搜索处理
 const handleSearch = () => {
   currentPage.value = 1
+  // 如果没有搜索关键字且没有标签，显示顶部提示
+  if (!searchForm.keyword && searchForm.tags.length === 0) {
+    message.info("您未添加任何标签或关键字，将显示所有图片")
+  }
   fetchImages(0)
 }
 
