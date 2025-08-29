@@ -1,6 +1,6 @@
 <script setup>
 import { RouterLink, RouterView } from 'vue-router'
-import { NLayout, NLayoutHeader, NLayoutContent, NMenu, NSpace, NButton } from 'naive-ui'
+import { NLayout, NLayoutHeader, NLayoutContent, NMenu, NSpace, NButton, NMessageProvider, NDialogProvider } from 'naive-ui'
 import { useRouter, useRoute } from 'vue-router'
 import { ref, computed, watch, onMounted } from 'vue'
 import { isLoggedIn as checkLoginStatus, getUsername } from '@/utils/jwtUtils'
@@ -99,58 +99,62 @@ const handleMenuClick = (key) => {
 </script>
 
 <template>
-  <div class="app-container">
-    <n-layout-header class="fixed-header">
-      <div style="display: flex; align-items: center; height: 100%;">
-        <!-- 左侧：图标 + 项目名 -->
-        <div style="display: flex; align-items: center; width: 200px;">
-           <img alt="AniShare logo" src="@/assets/title.png" width="50" height="50" style="margin-right: 12px;" /> 
-          <span style="font-size: 22px; font-weight: bold; color: white; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">AniShare</span>
-        </div>
+  <n-message-provider>
+    <n-dialog-provider>
+      <div class="app-container">
+        <n-layout-header class="fixed-header">
+          <div style="display: flex; align-items: center; height: 100%;">
+            <!-- 左侧：图标 + 项目名 -->
+            <div style="display: flex; align-items: center; width: 200px;">
+               <img alt="AniShare logo" src="@/assets/title.png" width="50" height="50" style="margin-right: 12px;" /> 
+              <span style="font-size: 22px; font-weight: bold; color: white; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">AniShare</span>
+            </div>
 
-        <!-- 中间：导航菜单 -->
-        <div style="flex: 1; display: flex; justify-content: center; align-items: center;">
-          <n-menu 
-            mode="horizontal" 
-            :options="menuOptions" 
-            :value="activeKey"
-            @update:value="handleMenuClick"
-            style="background: transparent; font-size: 18px; font-weight: 600;"
-            :theme-overrides="{
-              itemTextColor: 'white',
-              itemTextColorHover: '#f0f0f0',
-              itemTextColorActive: '#ffffff',
-              itemTextColorActiveHover: '#ffffff',
-              itemColorActive: 'rgba(255,255,255,0.3)',
-              itemColorActiveHover: 'rgba(255,255,255,0.4)',
-              itemColorHover: 'rgba(255,255,255,0.15)',
-              itemPadding: '20px 32px',
-              itemHeight: '60px'
-            }"
-          />
-        </div>
+            <!-- 中间：导航菜单 -->
+            <div style="flex: 1; display: flex; justify-content: center; align-items: center;">
+              <n-menu 
+                mode="horizontal" 
+                :options="menuOptions" 
+                :value="activeKey"
+                @update:value="handleMenuClick"
+                style="background: transparent; font-size: 18px; font-weight: 600;"
+                :theme-overrides="{
+                  itemTextColor: 'white',
+                  itemTextColorHover: '#f0f0f0',
+                  itemTextColorActive: '#ffffff',
+                  itemTextColorActiveHover: '#ffffff',
+                  itemColorActive: 'rgba(255,255,255,0.3)',
+                  itemColorActiveHover: 'rgba(255,255,255,0.4)',
+                  itemColorHover: 'rgba(255,255,255,0.15)',
+                  itemPadding: '20px 32px',
+                  itemHeight: '60px'
+                }"
+              />
+            </div>
 
-        <!-- 右侧：用户登录/登出 -->
-        <div style="width: 300px; display: flex; justify-content: flex-end; align-items: center;">
-          <span v-if="isLoggedIn" class="username-display">
-            欢迎，{{ username }}
-          </span>
-          <div class="auth-buttons">
-            <router-link v-if="!isLoggedIn" to="/login" class="login-button">
-              登录
-            </router-link>
-            <button v-else @click="handleLogout" class="logout-button">
-              登出
-            </button>
+            <!-- 右侧：用户登录/登出 -->
+            <div style="width: 300px; display: flex; justify-content: flex-end; align-items: center;">
+              <span v-if="isLoggedIn" class="username-display">
+                欢迎，{{ username }}
+              </span>
+              <div class="auth-buttons">
+                <router-link v-if="!isLoggedIn" to="/login" class="login-button">
+                  登录
+                </router-link>
+                <button v-else @click="handleLogout" class="logout-button">
+                  登出
+                </button>
+              </div>
+            </div>
           </div>
+        </n-layout-header>
+
+        <div class="content-container">
+          <router-view :isLoggedIn="isLoggedIn" @login="handleLogin" @logout="handleLogout" />
         </div>
       </div>
-    </n-layout-header>
-
-    <div class="content-container">
-      <router-view :isLoggedIn="isLoggedIn" @login="handleLogin" @logout="handleLogout" />
-    </div>
-  </div>
+    </n-dialog-provider>
+  </n-message-provider>
 </template>
 
 <style>

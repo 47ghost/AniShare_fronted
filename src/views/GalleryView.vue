@@ -137,29 +137,19 @@
     </div>
 
     <!-- 图片详情弹窗 -->
-    <n-modal v-model:show="showImageDetail" preset="card" style="width: 90vw; max-width: 1200px;">
-      <div class="image-detail">
-        <div class="image-detail-left">
-          <img 
-            :src="selectedImage?.url" 
-            :alt="`图片 ${selectedImage?.id}`"
-            class="detail-image"
-          />
-        </div>
-        <div class="image-detail-right">
-          <h3>测试两个大字</h3>
-          <p>右侧内容目前为固定测试内容，等待后端接口完成</p>
-        </div>
-      </div>
-    </n-modal>
+    <ImageDetailModal 
+      v-model:show="showImageDetail"
+      :image-data="selectedImage"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, reactive } from 'vue'
-import { NCard, NInput, NSelect, NButton, NSpace, NSpin, NAlert, NModal, NPagination, NTag } from 'naive-ui'
+import { NCard, NInput, NSelect, NButton, NSpace, NSpin, NAlert, NPagination, NTag } from 'naive-ui'
 import request from '@/utils/request'
 import { createDiscreteApi } from 'naive-ui'
+import ImageDetailModal from '@/components/ImageDetailModal.vue'
 
 const { message } = createDiscreteApi(['message'])
 
@@ -564,48 +554,5 @@ onMounted(() => {
   display: flex;
   justify-content: center;
   margin-top: 30px;
-}
-
-.image-detail {
-  display: flex;
-  gap: 20px;
-  height: 70vh;
-}
-
-.image-detail-left {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.detail-image {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  border-radius: 8px;
-}
-
-.image-detail-right {
-  flex: 1;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  background: #f8f9fa;
-  border-radius: 8px;
-}
-
-.image-detail-right h3 {
-  font-size: 24px;
-  color: #333;
-  margin-bottom: 16px;
-}
-
-.image-detail-right p {
-  color: #666;
-  text-align: center;
-  line-height: 1.6;
 }
 </style> 

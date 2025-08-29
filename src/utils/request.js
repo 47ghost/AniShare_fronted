@@ -26,8 +26,10 @@ request.interceptors.request.use(
     }
     
     // 如果是FormData，不要设置Content-Type，让浏览器自动设置
+    // 同时为上传请求设置更长的超时时间（20秒）
     if (config.data instanceof FormData) {
       delete config.headers['Content-Type']
+      config.timeout = 20000 // 上传请求超时时间设为20秒
     }
     
     return config
