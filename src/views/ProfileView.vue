@@ -42,7 +42,8 @@ import {
   ImageOutline,
   DocumentTextOutline,
   CreateOutline,
-  SettingsOutline
+  SettingsOutline,
+  HeartOutline
 } from '@vicons/ionicons5'
 
 // 当前激活的菜单项
@@ -85,6 +86,11 @@ const menuOptions = [
     label: '个人投稿',
     key: 'personal-submissions',
     icon: renderIcon(CreateOutline)
+  },
+  {
+    label: '我的喜欢',
+    key: 'my-favorites',
+    icon: renderIcon(HeartOutline)
   },
   {
     label: '设置',
@@ -131,6 +137,10 @@ async function loadComponent(key) {
       case 'personal-submissions':
         const submissionsModule = await import('./profile/PersonalSubmissions.vue')
         currentComponent.value = submissionsModule.default
+        break
+      case 'my-favorites':
+        const favoritesModule = await import('./profile/MyFavorites.vue')
+        currentComponent.value = favoritesModule.default
         break
       case 'settings':
         const settingsModule = await import('./profile/Settings.vue')

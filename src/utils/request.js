@@ -3,8 +3,11 @@ import { getToken, clearLoginUser } from './jwtUtils'
 
 // 创建axios实例
 const request = axios.create({
-  // 基础URL，根据实际情况配置
-  baseURL: '/api',
+  // 基础URL配置：使用环境变量自动适配开发和生产环境
+  // 开发环境：读取 .env.development 中的配置，使用 '/api' 通过vite代理
+  // 生产环境：读取 .env.production 中的配置，使用完整的后端服务器地址
+  // 部署时只需修改 .env.production 文件中的 VITE_API_BASE_URL 即可
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   // 请求超时时间
   timeout: 10000,
   // 请求头
